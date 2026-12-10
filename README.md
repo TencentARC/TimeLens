@@ -282,6 +282,7 @@ To evaluate your own model on TimeLens-Bench, follow these steps:
   ```bash
   python evaluation/compute_metrics.py -f /path/to/your_result.json
   ```
+  Add `--extra_metrics` to also print diagnostic columns (parse-failure rate, cIoU, length error, predicted share of the video, whole-video floor). They need a `duration` field (video length in seconds) in each prediction, which `evaluation/eval_dataloader.py` already writes.
 > For more details on implementing the above steps, you can refer to the [evaluation scripts](#evaluate-with-our-codebase-timelens--qwen-vl-models) of our supported models.
 
 
