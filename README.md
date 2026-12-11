@@ -282,6 +282,7 @@ To evaluate your own model on TimeLens-Bench, follow these steps:
   ```bash
   python evaluation/compute_metrics.py -f /path/to/your_result.json
   ```
+  Add `--extra_metrics` to also print diagnostic metrics from [Mind the Floor: How Much of a Temporal Video Benchmark Needs No Video?](https://arxiv.org/abs/2612.11940) (parse-failure rate, cIoU, length error, predicted share of the video, whole-video floor mIoU, and floor-normalised mIoU).
 > For more details on implementing the above steps, you can refer to the [evaluation scripts](#evaluate-with-our-codebase-timelens--qwen-vl-models) of our supported models.
 
 

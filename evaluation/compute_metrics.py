@@ -2,6 +2,7 @@
 # Modified from https://github.com/RenShuhuai-Andy/TimeChat/blob/master/utils/format_tvg.py
 import argparse
 import json
+import math
 from pathlib import Path
 
 from timelens.utils import extract_time, iou, read_json
@@ -21,9 +22,61 @@ def read_jsonl_return_dict(file_path):
     return data
 
 
+def is_unparsed(span, duration):
+    """True for an empty or reversed span, or one starting at/after the video end.
+
+    The last case is the no-answer fallback [duration + 10, duration + 20] written by
+    evaluation/eval_dataloader.py.
+    """
+    return span[0] >= span[1] or span[0] >= duration
+
+
+def centred_iou(pred, gt, duration):
+    """IoU of a ground-truth-length window at the predicted centre, clipped to the video."""
+    centre, length = (pred[0] + pred[1]) / 2, gt[1] - gt[0]
+    if length <= 0:
+        return 0.0
+    return iou(gt, (max(0.0, centre - length / 2), min(duration, centre + length / 2)))
+
+
+def _mean(values):
+    return sum(values) / len(values) if values else float("nan")
+
+
+def extra_metrics(rows, miou):
+    """Diagnostic columns from (gt_span, predicted_span, duration) rows and mIoU (in %).
+
+    Unparsed predictions count as failures and score 0 cIoU; the two length columns
+    average over parsed predictions. The floor is the mIoU of predicting the whole
+    video, [0, duration], for every query.
+    """
+    parsed = [(gt, p, d) for gt, p, d in rows if not is_unparsed(p, d)]
+    floor = 100 * _mean([iou(gt, (0.0, d)) for gt, _, d in rows])
+    log_errors = [
+        abs(math.log((p[1] - p[0]) / (gt[1] - gt[0])))
+        for gt, p, _ in parsed
+        if gt[1] > gt[0]
+    ]
+    shares = [(p[1] - p[0]) / d for _, p, d in parsed]
+    return {
+        "Parse failure (%)": (len(rows) - len(parsed)) * 100 / len(rows),
+        "cIOU": sum(centred_iou(p, gt, d) for gt, p, d in parsed) * 100 / len(rows),
+        "Length error (mean |log(pred/gt length)|)": _mean(log_errors),
+        "Pred share of video (%)": _mean(shares) * 100,
+        "Whole-video floor mIOU": floor,
+        "Floor-normalised mIOU": (miou - floor) / (100 - floor),
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("-f", default="your_result.json")
+    parser.add_argument(
+        "--extra_metrics",
+        action="store_true",
+        help="Also print parse failures, cIoU, length error and the whole-video floor "
+        "(needs a 'duration' field in each prediction, as written by eval_dataloader.py).",
+    )
     args = parser.parse_args()
 
     if args.f.endswith(".json"):
@@ -37,6 +90,7 @@ if __name__ == "__main__":
 
     num_annos = len(datas)
     ious = []
+    rows = []  # (gt_span, predicted span, duration) for --extra_metrics
 
     # Example of annotation format:
     # anno = {
@@ -78,6 +132,7 @@ if __name__ == "__main__":
             )
 
         ious.append(iou(gt_span, timestamps))
+        rows.append((gt_span, timestamps, pred.get("duration")))
 
     recall = {0.3: 0, 0.5: 0, 0.7: 0}
     for iou_threshold in [0.3, 0.5, 0.7]:
@@ -91,6 +146,15 @@ if __name__ == "__main__":
         recall[0.7] * 100 / num_annos,
         sum(ious) * 100 / num_annos,  # mean IoU (mIoU)
     )
+    if args.extra_metrics:
+        if any(d is None for _, _, d in rows):
+            RESULT_STR += (
+                "\nExtra metrics skipped: each prediction needs a 'duration' field"
+                " (video length in seconds)."
+            )
+        else:
+            extra = extra_metrics(rows, sum(ious) * 100 / num_annos)
+            RESULT_STR += "".join(f"\n{name}: {value}" for name, value in extra.items())
     print(RESULT_STR)
 
     # Save the result to a .log file
