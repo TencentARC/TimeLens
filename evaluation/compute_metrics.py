@@ -48,7 +48,8 @@ def extra_metrics(rows, miou):
 
     Unparsed predictions count as failures and score 0 cIoU; the two length columns
     average over parsed predictions. The floor is the mIoU of predicting the whole
-    video, [0, duration], for every query.
+    video, [0, duration], for every query. A floor of 100 leaves no room
+    for improvement, so the normalised score is undefined.
     """
     parsed = [(gt, p, d) for gt, p, d in rows if not is_unparsed(p, d)]
     floor = 100 * _mean([iou(gt, (0.0, d)) for gt, _, d in rows])
@@ -64,7 +65,7 @@ def extra_metrics(rows, miou):
         "Length error (mean |log(pred/gt length)|)": _mean(log_errors),
         "Pred share of video (%)": _mean(shares) * 100,
         "Whole-video floor mIOU": floor,
-        "Floor-normalised mIOU": (miou - floor) / (100 - floor),
+        "Floor-normalised mIOU": (miou - floor) / (100 - floor) if floor < 100 else math.nan,
     }
 
 
