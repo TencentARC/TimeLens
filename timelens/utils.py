@@ -27,6 +27,8 @@ def iou(a, b):
 
 def extract_time(paragraph):
     paragraph = paragraph.lower()
+    # Restore the numeric boundary in outputs like "1.25s - 3.75s".
+    paragraph = re.sub(r"(?<=\d)(?:s|secs?|seconds?)\b", "", paragraph)
 
     timestamps = []
 

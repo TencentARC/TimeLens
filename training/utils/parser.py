@@ -33,6 +33,8 @@ def iou(A, B):
 def extract_time(paragraph):
     """Extract timestamps from text. Returns list of (start, end) tuples in seconds."""
     paragraph = paragraph.lower().replace("to", "-")
+    # Restore the numeric boundary in outputs like "1.25s - 3.75s".
+    paragraph = re.sub(r"(?<=\d)(?:s|secs?|seconds?)\b", "", paragraph)
     timestamps = []
 
     # HH:MM:SS and MM:SS formats
