@@ -148,10 +148,10 @@ if __name__ == "__main__":
         sum(ious) * 100 / num_annos,  # mean IoU (mIoU)
     )
     if args.extra_metrics:
-        if any(d is None for _, _, d in rows):
+        if any(type(d) not in (int, float) or not 0 < d < math.inf for _, _, d in rows):
             RESULT_STR += (
-                "\nExtra metrics skipped: each prediction needs a 'duration' field"
-                " (video length in seconds)."
+                "\nExtra metrics skipped: each prediction needs a finite positive"
+                " 'duration' in seconds."
             )
         else:
             extra = extra_metrics(rows, sum(ious) * 100 / num_annos)
