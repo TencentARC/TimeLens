@@ -22,13 +22,18 @@ def read_jsonl_return_dict(file_path):
     return data
 
 
-def is_unparsed(span, duration):
-    """True for an empty or reversed span, or one starting at/after the video end.
+def is_unparsed(span, duration=None):
+    """True for a non-finite, empty or reversed span, or one starting at/after the video end.
 
     The last case is the no-answer fallback [duration + 10, duration + 20] written by
     evaluation/eval_dataloader.py.
     """
-    return span[0] >= span[1] or span[0] >= duration
+    return (
+        not math.isfinite(span[0])
+        or not math.isfinite(span[1])
+        or span[0] >= span[1]
+        or (duration is not None and span[0] >= duration)
+    )
 
 
 def centred_iou(pred, gt, duration):
@@ -127,12 +132,11 @@ if __name__ == "__main__":
             timestamps = [(-100, -100)]
 
         timestamps = timestamps[0]  # only use the first pair of timestamps
-        if timestamps[0] >= timestamps[1]:
-            print(
-                f"Warning: Invalid timestamp found in prediction '{pred}', start timestamp >= end timestamp, IoU will be 0"
-            )
-
-        ious.append(iou(gt_span, timestamps))
+        if is_unparsed(timestamps):
+            print(f"Warning: Invalid timestamp found in prediction '{pred}', IoU will be 0")
+            ious.append(0.0)
+        else:
+            ious.append(iou(gt_span, timestamps))
         rows.append((gt_span, timestamps, pred.get("duration")))
 
     recall = {0.3: 0, 0.5: 0, 0.7: 0}
