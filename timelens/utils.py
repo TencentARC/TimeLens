@@ -36,6 +36,10 @@ def extract_time(paragraph):
         r"\b(\d{1,2}:\d{2}:\d{2}(?:\.\d+)?|\d{1,2}:\d{2}(?:\.\d+)?)\b"
     )
     time_matches = re.findall(time_regex, paragraph)
+    if len(time_matches) == 1:
+        # Don't let the seconds fallback reinterpret one clock (01:23) as
+        # two endpoints (1, 23). Other numbers can still form a valid span.
+        paragraph = time_regex.sub(" ", paragraph)
     time_matches = time_matches[: len(time_matches) // 2 * 2]
 
     if time_matches:
