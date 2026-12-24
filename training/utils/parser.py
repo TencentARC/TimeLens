@@ -38,6 +38,9 @@ def extract_time(paragraph):
     # HH:MM:SS and MM:SS formats
     time_regex = re.compile(r"\b(\d{1,2}:\d{2}:\d{2}(?:\.\d+)?|\d{1,2}:\d{2}(?:\.\d+)?)\b")
     time_matches = re.findall(time_regex, paragraph)
+    if len(time_matches) == 1:
+        # A single clock is not a start/end pair for the seconds fallback.
+        paragraph = time_regex.sub(" ", paragraph)
     time_matches = time_matches[: len(time_matches) // 2 * 2]
 
     if time_matches:
