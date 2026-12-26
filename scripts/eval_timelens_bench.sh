@@ -47,6 +47,10 @@ pred_path="${pred_path}/${model_tag}_$(date +%Y%m%d_%H%M%S)"
 IFS="," read -ra GPULIST <<< "${CUDA_VISIBLE_DEVICES:-$(seq -s, 0 $(($(nvidia-smi -L | wc -l)-1)))}"
 echo -e "\e[1;36mUsing GPUs:\e[0m ${GPULIST[*]}"
 CHUNKS=${#GPULIST[@]}
+if (( CHUNKS == 0 )); then
+    echo "No GPUs available for evaluation" >&2
+    exit 1
+fi
 
 # ----------------- Start Evaluation Loop -----------------#
 for dataset in "${datasets[@]}"; do
@@ -59,22 +63,40 @@ for dataset in "${datasets[@]}"; do
     echo -e "\e[1;32mOutput path:\e[0m $current_pred_path"
 
     # Run inference for current dataset
+    workers=()
+    parts=()
     for IDX in $(seq 0 $((CHUNKS-1))); do
         CUDA_VISIBLE_DEVICES=${GPULIST[$IDX]} python evaluation/eval_dataloader.py \
             --dataset $dataset \
-            --pred_path $current_pred_path \
+            --pred_path "$current_pred_path" \
             --model_path $model_path \
             --min_tokens $min_tokens \
             --total_tokens $total_tokens \
             --fps $FPS \
             --chunk $CHUNKS \
             --index $IDX &
+        workers+=("$!")
+        parts+=("${current_pred_path}_${IDX}.jsonl")
     done
 
-    wait
+    # A bare wait discards worker failures. Join every worker before scoring.
+    failed=0
+    for IDX in "${!workers[@]}"; do
+        if ! wait "${workers[$IDX]}"; then
+            echo "Evaluation failed for $dataset chunk $IDX" >&2
+            failed=1
+        elif [[ ! -f "${parts[$IDX]}" ]]; then
+            echo "Missing predictions: ${parts[$IDX]}" >&2
+            failed=1
+        fi
+    done
+    if (( failed )); then
+        exit 1
+    fi
 
-    # Aggregate results
-    cat "${current_pred_path}"_*.jsonl > "${current_pred_path}.jsonl" && rm -f "${current_pred_path}"_*.jsonl
+    # Aggregate only the chunks launched for this dataset.
+    cat "${parts[@]}" > "${current_pred_path}.jsonl"
+    rm -f -- "${parts[@]}"
 
     # Compute metrics
     echo -e "\e[1;32mComputing metrics for $dataset\e[0m"
