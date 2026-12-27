@@ -3,6 +3,7 @@
 
 import argparse
 import os
+from operator import itemgetter
 
 import nncore
 import torch
@@ -93,7 +94,7 @@ if __name__ == "__main__":
         num_workers=10,
         prefetch_factor=2,
         pin_memory=True,
-        collate_fn=lambda x: x[0],
+        collate_fn=itemgetter(0),
     )
 
     dumps = []
