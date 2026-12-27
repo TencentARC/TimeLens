@@ -40,6 +40,10 @@ def parse_args():
         help="Random seed for reproducibility. Default is 42.",
     )
     args = parser.parse_args()
+    if args.chunk < 1:
+        parser.error("--chunk must be positive")
+    if not 0 <= args.index < args.chunk:
+        parser.error("--index must be between 0 and --chunk - 1")
     return args
 
 
