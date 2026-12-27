@@ -1,6 +1,7 @@
 # Copyright (c) 2025 Jun Zhang. Licensed under the BSD-3-Clause License.
 # Modified from https://github.com/RenShuhuai-Andy/TimeChat/blob/master/utils/format_tvg.py
 import argparse
+import ast
 import json
 import math
 from pathlib import Path
@@ -101,8 +102,10 @@ if __name__ == "__main__":
     #     }
     # }
     for key, pred in datas.items():
-        video_id, query, gt_span = key.split(">>>")
-        gt_span = eval(gt_span)
+        # The query is free text and can itself contain the separator.
+        _, query_and_span = key.split(">>>", 1)
+        _, gt_span = query_and_span.rsplit(">>>", 1)
+        gt_span = ast.literal_eval(gt_span)
 
         if type(pred) is dict:
             if "timestamps" in pred:
